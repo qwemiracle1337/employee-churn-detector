@@ -113,7 +113,7 @@ hr_prediction_app/
 
 ## Извлечение данных
 
-Исходный CSV-файл hr_data.csv размещается в каталоге data/raw/. Ноутбук load_data.ipynb выполняет стратифицированное разбиение на тренировочную (80%) и тестовую (20%) выборки. Для совместимости с шаблоном также создаётся файл валидации (копия тестовой выборки). Все три файла сохраняются в data/raw/.
+Исходный CSV-файл `hr_data.csv` размещается в каталоге `data/raw/`. Ноутбук `load_data.ipynb` выполняет стратифицированное разбиение на тренировочную (80%) и тестовую (20%) выборки (`raw_eda_hr_train.csv`, `raw_eda_hr_test.csv`) с сохранением в `data/raw/`.
 
 ## Преобразование данных
 
@@ -145,11 +145,13 @@ hr_prediction_app/
 
 ## Предобработка для модели
 
-- Числовые признаки стандартизируются (StandardScaler).
+- Пропуски заполняются строго по статистикам обучающей выборки внутри `ColumnTransformer` (`SimpleImputer(strategy="median")` для числовых и `SimpleImputer(strategy="most_frequent")` для категориальных признаков), что исключает утечку данных и гарантирует стабильный инференс на одиночных строках.
 
-- Категориальные признаки кодируются методом one‑hot кодирования с удалением первой категории (drop='first').
+- Числовые признаки стандартизируются (`StandardScaler`).
 
-- Для борьбы с дисбалансом классов применяется метод SMOTE (синтез искусственных примеров минорного класса).
+- Категориальные признаки кодируются методом one‑hot кодирования (`drop='first'`, `handle_unknown='ignore'`).
+
+- Для борьбы с дисбалансом классов применяется метод SMOTE (синтез искусственных примеров минорного класса до баланса 50/50 строго на `train`).
 
 ## Загрузка
 
@@ -159,11 +161,11 @@ hr_prediction_app/
 
 После экспериментов с логистической регрессией, случайным лесом и CatBoost лучшей по сбалансированности полноты и точности оказалась логистическая регрессия со следующими гиперпараметрами:
 
-- C = 0,1
+- `C = 0.1`
 
-- class_weight = 'balanced'
+- `solver = 'lbfgs'`
 
-- solver = 'lbfgs'
+- балансировка классов: `SMOTE(random_state=42)` внутри `ImbPipeline` (без избыточного `class_weight='balanced'`, так как после SMOTE выборка уже сбалансирована 50/50)
 
 Основная метрика – Recall
 
@@ -183,12 +185,12 @@ hr_prediction_app/
 | Метрика     | Значение |
 |-------------|----------|
 | Accuracy    | 0.8027   |
-| Precision   | 0.53     |
+| Precision   | 0.4286   |
 | Recall      | **0.7021** |
 | F1-score    | 0.5323   |
-| ROC-AUC     | 0.76     |
+| ROC-AUC     | **0.8215** |
 
-**Интерпретация:** модель выявляет 70% реально увольняющихся сотрудников; из всех предсказанных увольнений 53% оказываются верными. Такой баланс признаётся приемлемым для использования в HR-службе.
+**Интерпретация:** модель выявляет 70.2% реально увольняющихся сотрудников (`Recall = 0.7021`), сохраняя `Precision = 42.9%` (в 2.7 раза выше базовой доли оттока 16%) и `ROC-AUC = 0.8215`. Такой баланс признаётся приемлемым для использования в HR-службе.
 
 ### Предобработка и пайплайн
 
@@ -202,9 +204,7 @@ hr_prediction_app/
 
 ### Работа с дисбалансом классов
 
-- Параметр class_weight='balanced' в логистической регрессии автоматически корректирует веса классов, обратно пропорционально их частоте.
-
-- Дополнительно применён метод SMOTE для синтеза искусственных примеров увольнений в обучающей выборке.
+- Внутри `ImbPipeline` применяется метод **SMOTE** (`random_state=42`), который синтезирует примеры минорного класса строго на обучающих фолдах (до баланса 50/50) без утечки в тест. Дублирующий `class_weight='balanced'` исключён как избыточный после SMOTE.
 
 ## Мониторинг
 
@@ -218,15 +218,11 @@ hr_prediction_app/
 
 ## Тестирование
 
-Реализованы модульные тесты с использованием фреймворка pytest:
+Реализованы модульные тесты с использованием фреймворка `pytest` (`9` тестов):
 
-- test_load_data.py – проверяет существование каталога data/raw и наличие в нём CSV-файлов.
-
-- test_preprocessing.py – проверяет, что в обработанных файлах (каталог data/processed) отсутствуют пропущенные значения (NaN).
-
-- test_predict.py – проверяет наличие артефактов recall_score.txt и classification_report.txt.
-
-- test_save_model.py – проверяет, что модель сохранена в файл с расширением .pkl и загруженный объект имеет метод predict.
+- `tests/test_preprocessing.py` — проверяет отсутствие `NaN` в обработанных файлах, корректность удаления константных/ID колонок, генерацию признаков (`IsSingle`, `tenure_ratio`, `satisfaction`) и устойчивость к `TotalWorkingYears = 0`.
+- `tests/test_predict.py` — проверяет наличие артефактов (`recall_score.txt`, `classification_report.txt`), а также инференс на одиночной строке с пропущенным значением (`NaN`) и неизвестной категорией.
+- `tests/test_save_model.py` — проверяет загрузку `.pkl`-моделей и работу `quality_gate` (отклонение моделей с низким `Recall`, вырожденных моделей с низким `Precision` и моделей с низким `ROC-AUC`).
 
 В рамках CI/CD (GitHub Actions) тесты автоматически запускаются при каждом push в репозиторий.
 
@@ -234,12 +230,15 @@ hr_prediction_app/
 
 ### Dockerfile
 
-```
-dockerfile
-FROM python:3.12.3
+```dockerfile
+FROM python:3.12.3-slim
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+ENV POETRY_VIRTUALENVS_CREATE=false \
+    POETRY_NO_INTERACTION=1 \
+    PYTHONUNBUFFERED=1
+RUN pip install --no-cache-dir poetry==1.8.5
+COPY pyproject.toml poetry.lock ./
+RUN poetry install --only main --no-root --no-interaction
 COPY . .
 CMD ["python", "-m", "src.main_pipeline"]
 ```
@@ -291,15 +290,17 @@ CMD ["python", "-m", "src.main_pipeline"]
 Загружаются актуальные сплиты `data/raw/raw_eda_hr_train.csv` и `raw_eda_hr_test.csv`. Целевая колонка `Attrition` приводится к 0/1. Feature engineering (удаление констант/ID, бинарные флаги, `tenure_ratio`, `satisfaction`) выполняется одной функцией `feature_engineering` и для обучения, и для оценки — без расхождения train/serve.
 
 ## Обучение новой версии
-`ImbPipeline`: StandardScaler + OneHotEncoder → SMOTE → LogisticRegression (`C=0.1`, `class_weight=balanced`). Параметры и время обучения пишутся в MLflow.
+`ImbPipeline`: `SimpleImputer` + `StandardScaler` / `OneHotEncoder` → `SMOTE` → `LogisticRegression(C=0.1)`. Параметры и время обучения пишутся в MLflow.
 
 ## Проверка качества
-На отложенном тесте считаются recall, accuracy, F1, ROC-AUC (порог `THRESHOLD=0.5`). Отчёт сохраняется в `artifacts/`.
+На отложенном тесте считаются `recall`, `precision`, `accuracy`, `f1`, `roc_auc` (порог `THRESHOLD=0.5`). Отчёт сохраняется в `artifacts/`.
 
 ## Решение о публикации
 Quality gate (`src/save_model.py`):
-- recall ≥ `MIN_RECALL` (0.65);
-- recall не хуже текущей production-метрики, если она уже есть.
+- `recall >= MIN_RECALL` (`0.65`);
+- `precision >= MIN_PRECISION` (`0.35`) — защита от вырожденных моделей;
+- `roc_auc >= MIN_ROC_AUC` (`0.72`);
+- `recall` не хуже текущей production-метрики, если она уже есть.
 
 ## Регистрация версии (успех)
 Кандидат всегда пишется в `artifacts/{MODEL_NAME}.pkl`. При прохождении gate:

@@ -9,7 +9,9 @@ import joblib
 
 from src.config import (
     ARTIFACTS_DIR,
+    MIN_PRECISION,
     MIN_RECALL,
+    MIN_ROC_AUC,
     PRODUCTION_METRICS_PATH,
     PRODUCTION_MODEL_PATH,
 )
@@ -42,6 +44,14 @@ def quality_gate(metrics: dict[str, float]) -> tuple[bool, str]:
     recall = metrics["recall"]
     if recall < MIN_RECALL:
         return False, f"recall {recall:.4f} < {MIN_RECALL}"
+
+    precision = metrics.get("precision")
+    if precision is not None and precision < MIN_PRECISION:
+        return False, f"precision {precision:.4f} < {MIN_PRECISION}"
+
+    roc_auc = metrics.get("roc_auc")
+    if roc_auc is not None and roc_auc < MIN_ROC_AUC:
+        return False, f"roc_auc {roc_auc:.4f} < {MIN_ROC_AUC}"
 
     current = _production_recall()
     if current is not None and recall + 1e-6 < current:

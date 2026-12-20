@@ -12,6 +12,8 @@ PRODUCTION_METRICS_PATH = ARTIFACTS_DIR / "production_metrics.txt"
 
 THRESHOLD = 0.5
 MIN_RECALL = 0.65
+MIN_PRECISION = 0.35
+MIN_ROC_AUC = 0.72
 MLFLOW_URI = "sqlite:///mlflow.db"
 MLFLOW_EXPERIMENT = "hr-attrition-exp"
 

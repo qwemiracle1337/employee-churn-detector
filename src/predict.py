@@ -9,6 +9,7 @@ from sklearn.metrics import (
     accuracy_score,
     classification_report,
     f1_score,
+    precision_score,
     recall_score,
     roc_auc_score,
 )
@@ -27,9 +28,10 @@ def predict(model: Any, df_test: pd.DataFrame) -> dict[str, float]:
     y_pred = (probs >= THRESHOLD).astype(int)
 
     metrics = {
-        "recall": float(recall_score(y_test, y_pred)),
+        "recall": float(recall_score(y_test, y_pred, zero_division=0)),
+        "precision": float(precision_score(y_test, y_pred, zero_division=0)),
         "accuracy": float(accuracy_score(y_test, y_pred)),
-        "f1": float(f1_score(y_test, y_pred)),
+        "f1": float(f1_score(y_test, y_pred, zero_division=0)),
         "roc_auc": float(roc_auc_score(y_test, probs)),
     }
     report = classification_report(y_test, y_pred)
@@ -44,9 +46,11 @@ def predict(model: Any, df_test: pd.DataFrame) -> dict[str, float]:
         mlflow.log_text(report, "classification_report.txt")
 
     logger.info(
-        "recall=%.4f accuracy=%.4f f1=%.4f",
+        "recall=%.4f precision=%.4f accuracy=%.4f f1=%.4f roc_auc=%.4f",
         metrics["recall"],
+        metrics["precision"],
         metrics["accuracy"],
         metrics["f1"],
+        metrics["roc_auc"],
     )
     return metrics

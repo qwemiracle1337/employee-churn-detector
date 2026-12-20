@@ -1,4 +1,5 @@
 .env
+catboost_info/
 artifacts/*.pkl
 artifacts/*.txt
 mlruns/
