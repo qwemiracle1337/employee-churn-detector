@@ -1,3 +1,4 @@
+.env
 artifacts/*.pkl
 artifacts/*.txt
 mlruns/
