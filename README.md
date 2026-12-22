@@ -4,7 +4,7 @@
 
 Проект по созданию модели машинного обучения для прогнозирования увольнения сотрудников с целью своевременного выявления рисков и повышения удержания персонала.
 
-**Презентация системы мониторинга:** [PDF (открывается на GitHub)](presentation/monitoring_presentation.pdf) | [PPTX (PowerPoint)](presentation/monitoring_presentation.pptx)
+**Презентация системы мониторинга:** [PDF](presentation/monitoring_presentation.pdf) | [PPTX](presentation/monitoring_presentation.pptx)
 
 
 # Анализ проблемы
