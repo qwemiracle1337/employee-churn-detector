@@ -4,7 +4,7 @@
 
 Проект по созданию модели машинного обучения для прогнозирования увольнения сотрудников с целью своевременного выявления рисков и повышения удержания персонала.
 
-**Презентация системы мониторинга:** [PDF](presentation/monitoring_presentation.pdf) | [PPTX](presentation/monitoring_presentation.pptx)
+**Презентация системы мониторинга:** [PDF](docs/presentation/monitoring_presentation.pdf) | [PPTX](docs/presentation/monitoring_presentation.pptx)
 
 ## Содержание
 - [Анализ проблемы](#анализ-проблемы)
@@ -73,7 +73,7 @@
    - **Риск низкий** - сотрудник остаётся под стандартным мониторингом без вмешательств.
    - **Риск высокий** - HR-специалист получает сигнал, анализирует факторы риска, проводит индивидуальную беседу 1-on-1 и применяет меры удержания (бонусы, пересмотр грейда, смена проекта). Выводы модели носят **рекомендательный** характер.
 
-![BPMN-схема бизнес-процесса прогнозирования оттока](images/HR_Prediction.png)
+![BPMN-схема бизнес-процесса прогнозирования оттока](docs/images/HR_Prediction.png)
 
 # Общее описание проекта
 
@@ -111,7 +111,11 @@ employee-churn-detector/
 ├── data/
 │   ├── processed/
 │   └── raw/
-├── images/
+├── docs/
+│   ├── images/
+│   └── presentation/
+│       ├── monitoring_presentation.pdf
+│       └── monitoring_presentation.pptx
 ├── monitoring/
 │   ├── prometheus/
 │   │   ├── prometheus.yml
@@ -121,9 +125,6 @@ employee-churn-detector/
 │       └── dashboards/
 │           └── hr_monitoring.json
 ├── notebooks/
-├── presentation/
-│   ├── monitoring_presentation.pdf
-│   └── monitoring_presentation.pptx
 ├── src/
 │   ├── __init__.py
 │   ├── config.py
@@ -170,7 +171,7 @@ employee-churn-detector/
 
 ### Распределения числовых признаков
 
-![Распределения числовых признаков](images/stats_1.jpg)
+![Распределения числовых признаков](docs/images/stats_1.jpg)
 
 Ключевые наблюдения по распределениям (`notebooks/EDA.ipynb`):
 - `MonthlyIncome`, `DistanceFromHome`, `NumCompaniesWorked` и `PercentSalaryHike` имеют выраженную правостороннюю асимметрию и разный масштаб значений (от единиц до 20 000) - для линейной модели обязательно масштабирование (`StandardScaler`).
@@ -179,7 +180,7 @@ employee-churn-detector/
 
 ### Корреляции и мультиколлинеарность
 
-![Матрица корреляции числовых признаков](images/correlation_matrix.png)
+![Матрица корреляции числовых признаков](docs/images/correlation_matrix.png)
 
 Ключевые наблюдения по матрице Пирсона:
 - Выраженная мультиколлинеарность между `JobLevel` и `MonthlyIncome` (`0.95`), `TotalWorkingYears` и `JobLevel` (`0.78`), а также между стажами (`YearsAtCompany`, `YearsInCurrentRole`, `YearsWithCurrManager`: `0.71-0.77`).
@@ -226,7 +227,7 @@ employee-churn-detector/
 
 Основная метрика - Recall
 
-![Recall метрика](images/recall.png)
+![Recall метрика](docs/images/recall.png)
 
 Для бизнеса критически важно не пропустить сотрудника, который действительно планирует увольнение (минимизировать ложноотрицательные ошибки FN). Даже если модель ошибочно предскажет увольнение лояльному сотруднику (ложноположительная ошибка FP), затраты на бонус будут ниже, чем потеря ценного кадра.
 
@@ -265,7 +266,7 @@ employee-churn-detector/
 
 ## Мониторинг
 
-![Мониторинг MLflow](images/ml_stat.jpg)
+![Мониторинг MLflow](docs/images/ml_stat.jpg)
 
 - Автоматически логируются гиперпараметры модели, время обучения, метрики на тестовой выборке (recall, accuracy, f1, roc_auc).
 
@@ -334,7 +335,7 @@ CMD ["python", "-m", "src.main_pipeline"]
 - **Ветка успеха («Да»):** модель проходит пороги (`Recall >= 0.65`, `Precision >= 0.35`, `ROC-AUC >= 0.72` и не хуже прод-версии) → сохраняется в `artifacts/production_model.pkl` с UTC-версией и метриками, параллельно собирается обновлённый Docker-образ.
 - **Ветка отката («Нет»):** при провале Quality Gate причина пишется в `artifacts/reject_reason.txt`, CI завершается с ошибкой, а **действующая прод-модель не перезаписывается**.
 
-![BPMN-схема автоматического переобучения и деплоя модели](images/Retrain.png)
+![BPMN-схема автоматического переобучения и деплоя модели](docs/images/Retrain.png)
 
 ## Триггер
 - Расписание: каждый понедельник 03:00 UTC (`cron` в `retrain.yml`).
@@ -385,7 +386,7 @@ Quality gate (`src/save_model.py`):
 - `Attrition`: **Drift Detected** (расстояние Йенсена-Шеннона = `0.1908`).
 - Всего обнаружен дрифт в **6 из 32 столбцов** (`18.75%`).
 
-![Evidently Data & Target Drift](images/evidently_drift.png)
+![Evidently Data & Target Drift](docs/images/evidently_drift.png)
 
 ## 2. Проверка Fairness по признаку `Gender`
 
@@ -410,17 +411,17 @@ Quality gate (`src/save_model.py`):
 - **`DataDriftDetected`** (`warning`): сдвиг по `Age`, `Attrition` или датасету.
 - **`FairnessViolation`** (`warning`): `DPD > 0.15` или `Disparate Impact < 0.80`.
 
-![Prometheus Alerts Firing](images/prometheus_alerts.png)
+![Prometheus Alerts Firing](docs/images/prometheus_alerts.png)
 
 Grafana (`:3000`) автоматически подключает Prometheus и открывает готовый дашборд `monitoring/grafana/dashboards/hr_monitoring.json`:
 
 **При симуляции дрифта (`SIMULATE_DRIFT=true`):**
 
-![Grafana Monitoring Dashboard (Drift)](images/grafana_monitoring.png)
+![Grafana Monitoring Dashboard (Drift)](docs/images/grafana_monitoring.png)
 
 **В нормальном режиме (`SIMULATE_DRIFT=false`) с живым переходом на графике:**
 
-![Grafana Monitoring Dashboard (Healthy)](images/grafana_monitoring_healthy.jpg)
+![Grafana Monitoring Dashboard (Healthy)](docs/images/grafana_monitoring_healthy.jpg)
 
 # Быстрый запуск
 

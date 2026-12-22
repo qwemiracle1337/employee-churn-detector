@@ -4,7 +4,7 @@
 
 ## Схема процесса
 
-> BPMN-диаграмма в StormBPMN: ![BPMN-диаграмма](images/HR_Prediction.png)
+> BPMN-диаграмма в StormBPMN: ![BPMN-диаграмма](docs/images/HR_Prediction.png)
 
 ## Описание элементов схемы и роли модели
 
