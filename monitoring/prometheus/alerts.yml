@@ -1,0 +1,32 @@
+groups:
+  - name: hr_model_alerts
+    rules:
+      - alert: ModelF1Degradation
+        expr: hr_model_f1_score < 0.50
+        for: 15s
+        labels:
+          severity: critical
+          service: employee-churn-detector
+        annotations:
+          summary: "Деградация F1 модели прогнозирования оттока"
+          description: "Текущий F1 ({{ $value | printf \"%.4f\" }}) упал ниже порога 0.50 (baseline 0.5323). Требуется проверка дрифта и переобучение."
+
+      - alert: DataDriftDetected
+        expr: (hr_age_drift_detected == 1) or (hr_target_drift_detected == 1) or (hr_data_drift_detected == 1)
+        for: 15s
+        labels:
+          severity: warning
+          service: employee-churn-detector
+        annotations:
+          summary: "Обнаружен дрифт данных или целевой переменной (Evidently)"
+          description: "Evidently зафиксировал сдвиг в признаке Age и/или целевой переменной Attrition."
+
+      - alert: FairnessViolation
+        expr: (hr_fairness_dpd > 0.15) or (hr_fairness_disparate_impact < 0.80)
+        for: 15s
+        labels:
+          severity: warning
+          service: employee-churn-detector
+        annotations:
+          summary: "Нарушение fairness по признаку Gender"
+          description: "Demographic Parity Difference > 0.15 или Disparate Impact Ratio < 0.80."

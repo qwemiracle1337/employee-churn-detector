@@ -1,0 +1,20 @@
+{
+  "dataset_drift_detected": false,
+  "number_of_columns": 32,
+  "number_of_drifted_columns": 6,
+  "share_of_drifted_columns": 0.1875,
+  "age_drift_detected": true,
+  "age_drift_score": 0.504407,
+  "target_drift_detected": true,
+  "target_drift_score": 0.190845,
+  "reference_positive_rate": 0.1616,
+  "current_positive_rate": 0.4014,
+  "drifted_columns": [
+    "Age",
+    "Attrition",
+    "DistanceFromHome",
+    "MonthlyIncome",
+    "TrainingTimesLastYear",
+    "YearsWithCurrManager"
+  ]
+}

@@ -1,7 +1,46 @@
 services:
-  hr-pipeline:
-    image: hr-model:latest
-    container_name: hr-model
+  hr-metrics-exporter:
+    build: .
+    container_name: hr-metrics-exporter
+    command: ["python", "-m", "src.metrics_exporter"]
+    environment:
+      - SIMULATE_DRIFT=${SIMULATE_DRIFT:-true}
+      - EXPORTER_PORT=8000
+      - REFRESH_INTERVAL_SEC=60
+    ports:
+      - "8000:8000"
     volumes:
       - ./data:/app/data
       - ./artifacts:/app/artifacts
+      - ./reports:/app/reports
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: hr-prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--web.enable-lifecycle"
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    depends_on:
+      - hr-metrics-exporter
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: hr-grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/hr_monitoring.json
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
