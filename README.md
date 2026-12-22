@@ -123,7 +123,6 @@ employee-churn-detector/
 ├── poetry.lock
 ├── poetry.toml
 ├── pyproject.toml
-├── requirements.txt
 └── README.md
 ```
 
@@ -439,4 +438,3 @@ poetry run pytest                        # тесты (13/13)
 Дополнительно:
 - **MLflow UI:** `poetry run mlflow ui --backend-store-uri sqlite:///mlflow.db` *(или на Windows без `poetry` в PATH, находясь в папке проекта: `.venv\Scripts\mlflow ui --backend-store-uri sqlite:///mlflow.db`)*
 - **Линтер (для разработки):** `poetry run ruff check src tests`
-- **Без Poetry:** `pip install -r requirements.txt && python -m src.main_pipeline`
