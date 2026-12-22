@@ -70,7 +70,7 @@
 employee-churn-detector/
 ├── .github/workflows/
 │   ├── ci.yml
-│   └── retrain.yml          # триггер переобучения
+│   └── retrain.yml
 ├── .pre-commit-config.yaml
 ├── artifacts/
 ├── data/
@@ -80,9 +80,9 @@ employee-churn-detector/
 ├── monitoring/
 │   ├── prometheus/
 │   │   ├── prometheus.yml
-│   │   └── alerts.yml       # правила алертов (F1, Drift, Fairness)
+│   │   └── alerts.yml
 │   └── grafana/
-│       ├── provisioning/    # автоподключение Prometheus и дашборда
+│       ├── provisioning/
 │       └── dashboards/
 │           └── hr_monitoring.json
 ├── notebooks/
@@ -94,14 +94,14 @@ employee-churn-detector/
 │   ├── ml_model.py
 │   ├── predict.py
 │   ├── save_model.py
-│   ├── monitoring.py        # симуляция дрифта, Evidently, Fairness по Gender
-│   ├── metrics_exporter.py  # экспортер метрик для Prometheus (:8000/metrics)
+│   ├── monitoring.py
+│   ├── metrics_exporter.py
 │   └── main_pipeline.py
 ├── tests/
 ├── .dockerignore
 ├── .env.example
 ├── .gitignore
-├── docker-compose.yml       # exporter + Prometheus + Grafana
+├── docker-compose.yml
 ├── Dockerfile
 ├── LICENSE
 ├── poetry.lock
@@ -132,6 +132,10 @@ employee-churn-detector/
 ## Преобразование данных
 
 ![Общий взгляд](images/stats_1.jpg)
+
+![Матрица корреляции числовых признаков](images/stats_2.jpg)
+
+*Корреляции числовых признаков на этапе EDA (`notebooks/EDA.ipynb`): сильная мультиколлинеарность между `JobLevel` и `MonthlyIncome` (`0.95`), `TotalWorkingYears` и `JobLevel` (`0.78`), а также стажами в компании и на позиции (`0.76–0.77`), что учтено при создании `tenure_ratio` и L2-регуляризации.*
 
 На этапе EDA были исключены:
 
@@ -392,62 +396,42 @@ Grafana (`:3000`) автоматически подключает Prometheus и 
 
 ![Grafana Monitoring Dashboard (Healthy)](images/grafana_monitoring_healthy.jpg)
 
-# Основные команды запуска
+# Быстрый запуск
 
-Для управления зависимостями используется Poetry с локальным виртуальным окружением .venv (настройка virtualenvs.in-project = true в poetry.toml). Воспроизводимость окружения на разных ОС и в CI обеспечивается файлом poetry.lock.
-
-```
-pip install poetry
-poetry install
-poetry run pre-commit install
-```
-
-### Линтер
-```
-poetry run ruff check src tests
-poetry run ruff format src tests
-```
-
-### Запуск основного пайплайна
-```
-poetry run python -m src.main_pipeline
-```
-
-### Запуск тестов
-```
-poetry run pytest tests/ -v
-```
-
-### Запуск MLflow UI
-```
-poetry run mlflow ui --backend-store-uri sqlite:///mlflow.db
-```
-
-### Альтернатива без Poetry
-```
-pip install -r requirements.txt
-python -m src.main_pipeline
-```
-
-### Запуск мониторинга (Evidently + Fairness)
 ```bash
-poetry run python -m src.monitoring
+git clone https://github.com/qwemiracle1337/employee-churn-detector.git
+cd employee-churn-detector
 ```
 
-### Стек мониторинга в Docker (Exporter + Prometheus + Grafana)
+## 1. В Docker (мониторинг: Exporter + Prometheus + Grafana)
+
+Зависимости и образы подтягиваются автоматически:
+
 ```bash
-# Режим с симуляцией дрифта (срабатывают алерты ModelF1Degradation и DataDriftDetected)
 docker compose up -d --build
-
-# Проверка здорового состояния без дрифта:
-# SIMULATE_DRIFT=false docker compose up -d
 ```
+
 После запуска доступны:
-- **Prometheus Exporter:** `http://localhost:8000/metrics`
-- **Prometheus Alerts:** `http://localhost:9090/alerts`
-- **Grafana Dashboard:** `http://localhost:3000` (открывается сразу без входа, админ: `admin / admin`)
+- **Grafana Dashboard:** `http://localhost:3000` (дашборд открывается сразу без логина; админ: `admin / admin`)
+- **Prometheus Alerts:** `http://localhost:9090/alerts` *(если на Windows порт `9090` занят прокси, используйте `http://[::1]:9090/alerts`)*
+- **Prometheus Metrics:** `http://localhost:8000/metrics`
 
-Остановка стека:
+По умолчанию включена симуляция дрифта (`SIMULATE_DRIFT=true`), чтобы сразу сработали алерты. Для переключения в нормальный режим без дрифта:
 ```bash
-docker compose down
+SIMULATE_DRIFT=false docker compose up -d
 ```
+Остановка контейнеров: `docker compose down`.
+
+## 2. Локально (Poetry)
+
+```bash
+poetry install
+poetry run python -m src.main_pipeline   # обучение, quality gate и логирование в MLflow
+poetry run python -m src.monitoring      # отчёт Evidently (HTML/JSON) и Fairness по Gender
+poetry run pytest                        # тесты (13/13)
+```
+
+Дополнительно:
+- **MLflow UI:** `poetry run mlflow ui --backend-store-uri sqlite:///mlflow.db`
+- **Линтер (для разработки):** `poetry run ruff check src tests`
+- **Без Poetry:** `pip install -r requirements.txt && python -m src.main_pipeline`
