@@ -1,4 +1,4 @@
-[![CI Pipeline](https://github.com/qwemiracle1337/hr_prediction_app/actions/workflows/ci.yml/badge.svg)](https://github.com/qwemiracle1337/hr_prediction_app/actions/workflows/ci.yml)
+[![CI Pipeline](https://github.com/qwemiracle1337/employee-churn-detector/actions/workflows/ci.yml/badge.svg)](https://github.com/qwemiracle1337/employee-churn-detector/actions/workflows/ci.yml)
 
 # Прогнозирование оттока сотрудников в IT-компании
 
@@ -58,6 +58,8 @@
 - CatBoost (альтернативная модель для сравнения)
 - Imbalanced-learn (SMOTE для балансировки классов)
 - MLflow (мониторинг экспериментов)
+- Evidently (детекция data / target drift)
+- Prometheus + Grafana (экспорт метрик, дашборд и алертинг)
 - Pytest (модульное тестирование)
 - Docker, Docker Compose
 - GitHub Actions (CI/CD и автоматическое переобучение)
@@ -65,7 +67,7 @@
 ## Структура проекта
 
 ```
-hr_prediction_app/
+employee-churn-detector/
 ├── .github/workflows/
 │   ├── ci.yml
 │   └── retrain.yml          # триггер переобучения
@@ -74,6 +76,15 @@ hr_prediction_app/
 ├── data/
 │   ├── processed/
 │   └── raw/
+├── images/
+├── monitoring/
+│   ├── prometheus/
+│   │   ├── prometheus.yml
+│   │   └── alerts.yml       # правила алертов (F1, Drift, Fairness)
+│   └── grafana/
+│       ├── provisioning/    # автоподключение Prometheus и дашборда
+│       └── dashboards/
+│           └── hr_monitoring.json
 ├── notebooks/
 ├── src/
 │   ├── __init__.py
@@ -83,13 +94,16 @@ hr_prediction_app/
 │   ├── ml_model.py
 │   ├── predict.py
 │   ├── save_model.py
+│   ├── monitoring.py        # симуляция дрифта, Evidently, Fairness по Gender
+│   ├── metrics_exporter.py  # экспортер метрик для Prometheus (:8000/metrics)
 │   └── main_pipeline.py
 ├── tests/
 ├── .dockerignore
 ├── .env.example
 ├── .gitignore
-├── docker-compose.yml
+├── docker-compose.yml       # exporter + Prometheus + Grafana
 ├── Dockerfile
+├── LICENSE
 ├── poetry.lock
 ├── poetry.toml
 ├── pyproject.toml
@@ -218,11 +232,12 @@ hr_prediction_app/
 
 ## Тестирование
 
-Реализованы модульные тесты с использованием фреймворка `pytest` (`9` тестов):
+Реализованы модульные тесты с использованием фреймворка `pytest` (`13` тестов):
 
 - `tests/test_preprocessing.py` — проверяет отсутствие `NaN` в обработанных файлах, корректность удаления константных/ID колонок, генерацию признаков (`IsSingle`, `tenure_ratio`, `satisfaction`) и устойчивость к `TotalWorkingYears = 0`.
 - `tests/test_predict.py` — проверяет наличие артефактов (`recall_score.txt`, `classification_report.txt`), а также инференс на одиночной строке с пропущенным значением (`NaN`) и неизвестной категорией.
 - `tests/test_save_model.py` — проверяет загрузку `.pkl`-моделей и работу `quality_gate` (отклонение моделей с низким `Recall`, вырожденных моделей с низким `Precision` и моделей с низким `ROC-AUC`).
+- `tests/test_monitoring.py` — проверяет симуляцию дрифта (`Age + 5`, сдвиг баланса `Attrition`), обнаружение дрифта в Evidently, расчёт fairness по `Gender` и экспорт метрик в Prometheus.
 
 В рамках CI/CD (GitHub Actions) тесты автоматически запускаются при каждом push в репозиторий.
 
@@ -325,6 +340,52 @@ flowchart TD
     G -->|нет| F[Отказ: reject_reason.txt<br/>прод не меняется]
 ```
 
+# Мониторинг модели: Drift, Fairness и Prometheus + Grafana
+
+В проект добавлен сквозной контур мониторинга качества, дрифта данных и справедливости модели (`src/monitoring.py`, `src/metrics_exporter.py`, `monitoring/`).
+
+## 1. Симуляция дрифта и обнаружение через Evidently
+
+Функция `simulate_drift` (`seed=42`) имитирует дрифт на тестовой выборке:
+- **Covariate drift:** сдвиг `Age` на `+5 лет` и рост `MonthlyIncome` на `+25%`;
+- **Target / concept drift:** изменение доли целевого класса `Attrition = 1` с `16.2%` до `40.1%`.
+
+При этом `F1` модели падает с **`0.5323`** (baseline) до **`0.3913`** (ниже порога алерта `0.50`). Отчёт **Evidently** (`DataDriftPreset` + `TargetDriftPreset` + `ClassificationPreset`, сохраняется в `reports/evidently_drift_report.html` и `artifacts/drift_report.json`) фиксирует:
+- `Age`: **Drift Detected** (нормированное расстояние Вассерштейна = `0.5044`);
+- `Attrition`: **Drift Detected** (расстояние Йенсена–Шеннона = `0.1908`);
+- всего обнаружен дрифт в **6 из 32 столбцов** (`18.75%`).
+
+![Evidently Data & Target Drift](images/evidently_drift.png)
+
+## 2. Проверка Fairness по признаку `Gender`
+
+Функция `compute_fairness_by_gender` рассчитывает метрики справедливости на отложенном тесте (`n = 294`, отчёт сохраняется в `artifacts/fairness_report.json`):
+
+| Группа (`Gender`) | Кол-во | Доля оттока | Selection Rate | TPR (Recall) | FPR | Precision | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `Female` | 116 | 13.79% | 26.72% | 68.75% | 20.00% | 35.48% | 0.4681 |
+| `Male` | 178 | 17.42% | 25.84% | 70.97% | 16.33% | 47.83% | 0.5714 |
+
+- **Demographic Parity Difference (DPD):** `0.0088` (порог `< 0.15`)
+- **Disparate Impact Ratio:** **`0.9671`** (проходит правило 80%: `>= 0.80`)
+- **Equal Opportunity Difference (EOD):** `0.0222`
+- **Equalized Odds Difference:** `0.0367`
+
+## 3. Экспорт `F1` в Prometheus, алерты и дашборд Grafana
+
+Экспортер `src/metrics_exporter.py` отдаёт метрики на `:8000/metrics` (`hr_model_f1_score`, `hr_model_f1_baseline`, `hr_model_recall_score`, `hr_model_roc_auc`, `hr_age_drift_detected`, `hr_target_drift_detected`, `hr_fairness_dpd`, `hr_fairness_disparate_impact`).
+
+В `monitoring/prometheus/alerts.yml` настроены 3 правила алертов:
+- **`ModelF1Degradation`** (`critical`): `hr_model_f1_score < 0.50` в течение `15s`;
+- **`DataDriftDetected`** (`warning`): сдвиг по `Age`, `Attrition` или датасету;
+- **`FairnessViolation`** (`warning`): `DPD > 0.15` или `Disparate Impact < 0.80`.
+
+![Prometheus Alerts Firing](images/prometheus_alerts.png)
+
+Grafana (`:3000`) автоматически подключает Prometheus и открывает готовый дашборд `monitoring/grafana/dashboards/hr_monitoring.json`:
+
+![Grafana Monitoring Dashboard](images/grafana_monitoring.png)
+
 # Основные команды запуска
 
 Для управления зависимостями используется Poetry с локальным виртуальным окружением .venv (настройка virtualenvs.in-project = true в poetry.toml). Воспроизводимость окружения на разных ОС и в CI обеспечивается файлом poetry.lock.
@@ -362,12 +423,25 @@ pip install -r requirements.txt
 python -m src.main_pipeline
 ```
 
-### Docker
-#### Сборка образа
+### Запуск мониторинга (Evidently + Fairness)
+```bash
+poetry run python -m src.monitoring
 ```
-docker build -t hr-model:latest .
+
+### Стек мониторинга в Docker (Exporter + Prometheus + Grafana)
+```bash
+# Режим с симуляцией дрифта (срабатывают алерты ModelF1Degradation и DataDriftDetected)
+docker compose up -d --build
+
+# Проверка здорового состояния без дрифта:
+# SIMULATE_DRIFT=false docker compose up -d
 ```
-#### Запуск контейнера через docker-compose
-```
-docker-compose up -d
+После запуска доступны:
+- **Prometheus Exporter:** `http://localhost:8000/metrics`
+- **Prometheus Alerts:** `http://localhost:9090/alerts`
+- **Grafana Dashboard:** `http://localhost:3000` (открывается сразу без входа, админ: `admin / admin`)
+
+Остановка стека:
+```bash
+docker compose down
 ```

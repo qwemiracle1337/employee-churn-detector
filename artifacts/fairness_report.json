@@ -1,0 +1,28 @@
+{
+  "group_column": "Gender",
+  "groups": {
+    "Female": {
+      "count": 116,
+      "positive_rate": 0.1379,
+      "selection_rate": 0.2672,
+      "tpr": 0.6875,
+      "fpr": 0.2,
+      "precision": 0.3548,
+      "f1": 0.4681
+    },
+    "Male": {
+      "count": 178,
+      "positive_rate": 0.1742,
+      "selection_rate": 0.2584,
+      "tpr": 0.7097,
+      "fpr": 0.1633,
+      "precision": 0.4783,
+      "f1": 0.5714
+    }
+  },
+  "demographic_parity_difference": 0.0088,
+  "disparate_impact_ratio": 0.9671,
+  "equal_opportunity_difference": 0.0222,
+  "equalized_odds_difference": 0.0367,
+  "passes_80_percent_rule": true
+}
