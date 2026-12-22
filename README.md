@@ -384,7 +384,13 @@ flowchart TD
 
 Grafana (`:3000`) автоматически подключает Prometheus и открывает готовый дашборд `monitoring/grafana/dashboards/hr_monitoring.json`:
 
-![Grafana Monitoring Dashboard](images/grafana_monitoring.png)
+**При симуляции дрифта (`SIMULATE_DRIFT=true`):**
+
+![Grafana Monitoring Dashboard (Drift)](images/grafana_monitoring.png)
+
+**В нормальном режиме (`SIMULATE_DRIFT=false`) с живым переходом на графике:**
+
+![Grafana Monitoring Dashboard (Healthy)](images/grafana_monitoring_healthy.jpg)
 
 # Основные команды запуска
 
