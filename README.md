@@ -153,7 +153,7 @@ employee-churn-detector/
 
 ### Корреляции и мультиколлинеарность
 
-![Матрица корреляции числовых признаков](images/stats_2.jpg)
+![Матрица корреляции числовых признаков](images/correlation_matrix.png)
 
 Ключевые наблюдения по матрице Пирсона:
 - Выраженная мультиколлинеарность между `JobLevel` и `MonthlyIncome` (`0.95`), `TotalWorkingYears` и `JobLevel` (`0.78`), а также между стажами (`YearsAtCompany`, `YearsInCurrentRole`, `YearsWithCurrManager`: `0.71–0.77`).
