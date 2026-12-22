@@ -4,6 +4,8 @@
 
 Проект по созданию модели машинного обучения для прогнозирования увольнения сотрудников с целью своевременного выявления рисков и повышения удержания персонала.
 
+**Презентация системы мониторинга:** [presentation/monitoring_presentation.pptx](presentation/monitoring_presentation.pptx)
+
 
 # Анализ проблемы
 
@@ -97,6 +99,8 @@ employee-churn-detector/
 │       └── dashboards/
 │           └── hr_monitoring.json
 ├── notebooks/
+├── presentation/
+│   └── monitoring_presentation.pptx
 ├── src/
 │   ├── __init__.py
 │   ├── config.py
